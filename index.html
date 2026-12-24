@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>L'Ultimo Regalo di Babbo Natale</title><style>
+*{box-sizing:border-box;margin:0;font-family:system-ui}body{background:#070d24;color:#fff;overflow:hidden}canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px}.pill{background:rgba(0,0,0,.45);padding:8px 14px;border-radius:99px;font-weight:700}#timer{color:#ffd166}
+#ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,10,35,.55)}.card{background:#16244f;padding:26px;border-radius:20px;text-align:center;max-width:92vw}
+button{background:#e63946;color:#fff;border:0;padding:13px 28px;border-radius:99px;font-size:17px;font-weight:800;margin-top:14px;cursor:pointer}p{margin-top:8px;color:#dbe4ff;line-height:1.4}</style></head><body>
+<div id="hud"><div class="pill">⏰ Alba tra: <span id="timer">45</span>s</div><div class="pill">⭐ Punti: <span id="sc">0</span></div><div class="pill">🎁 <span id="dist">0</span>/1000m</div></div>
+<canvas id="c"></canvas><div id="ov"><div class="card"><h1>🎅 L'Ultimo Regalo di Babbo Natale</h1><p>Tieni premuto (touch, mouse o SPAZIO) per salire, rilascia per scendere.<br>Vola tra tetti e camini, raccogli le stelle e consegna l'ultimo regalo prima dell'alba!</p><button id="btn">▶ Start</button></div></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');let W,H,run=false,t=0,score=0,dist=0,time=45,hold=false,last=0;
+let santa,houses=[],stars=[],snow=[],spawnT=0;
+function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}addEventListener('resize',rs);rs();
+for(let i=0;i<130;i++)snow.push({x:Math.random()*2000,y:Math.random()*1200,r:1+Math.random()*2.5,s:.4+Math.random()});
+function upd(){timer.textContent=Math.max(0,Math.ceil(time));sc.textContent=score;document.getElementById('dist').textContent=Math.min(1000,Math.floor(dist))}
+function start(){score=0;dist=0;time=45;houses=[];stars=[];spawnT=20;santa={x:110,y:H/3,vy:0};run=true;ov.style.display='none';upd()}
+function end(win,msg){run=false;ov.style.display='flex';ov.querySelector('h1').textContent=msg;ov.querySelector('p').innerHTML=(win?'Regalo consegnato con <b>'+Math.ceil(time)+'s</b> di anticipo!':'Hai percorso <b>'+Math.floor(dist)+'m</b> su 1000.')+'<br>Punti: <b>'+score+'</b>';btn.textContent='↻ Ricomincia'}
+btn.onclick=start;cv.addEventListener('pointerdown',()=>hold=true);addEventListener('pointerup',()=>hold=false);
+addEventListener('keydown',e=>{if(e.code=='Space'){e.preventDefault();hold=true;if(!run)start()}});addEventListener('keyup',e=>{if(e.code=='Space')hold=false});
+function loop(ts){let dt=Math.min(.05,(ts-last)/1000||.016);last=ts;t++;
+ let dawn=run?1-time/45:0;let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgb('+(7+dawn*70)+','+(13+dawn*40)+',60)');g.addColorStop(1,'rgb('+(20+dawn*180)+','+(30+dawn*90)+',80)');x.fillStyle=g;x.fillRect(0,0,W,H);
+ x.font='56px serif';x.textAlign='right';x.fillText(dawn>.75?'🌅':'🌙',W-24,80);
+ x.fillStyle='#fff';snow.forEach(s=>{s.y+=s.s;s.x-=1.2;if(s.y>H||s.x<0){s.y=Math.random()*H;s.x=W+5}x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill()});
+ if(run){time-=dt;dist+=dt*26;score+=0;if(time<=0){time=0;end(false,'🌅 È l\'alba! Troppo tardi')}if(dist>=1000)end(true,'🎁 Consegnato! Buon Natale!');
+  santa.vy+=(hold?-.55:.42);santa.vy*=.94;santa.y+=santa.vy;if(santa.y<50){santa.y=50;santa.vy=0}if(santa.y>H-60)end(false,'💥 Atterraggio sul tetto!');
+  if(--spawnT<=0){spawnT=95+Math.random()*45;let hh=130+Math.random()*190;houses.push({x:W+40,w:130+Math.random()*70,h:hh,ch:Math.random()<.8});stars.push({x:W+220,y:90+Math.random()*(H-320)})}
+  houses.forEach(o=>o.x-=5.2);stars.forEach(o=>o.x-=5.2);houses=houses.filter(o=>o.x>-240);stars=stars.filter(o=>o.x>-50);
+  for(let o of houses){let top=H-o.h;if(santa.x+58>o.x&&santa.x<o.x+o.w&&santa.y+34>top)end(false,'💥 Hai urtato un tetto!');
+   if(o.ch&&santa.x+58>o.x+o.w-52&&santa.x<o.x+o.w-16&&santa.y+34>top-58&&santa.y<top)end(false,'💥 Hai urtato un camino!')}
+  stars=stars.filter(o=>{if(Math.abs(o.x-(santa.x+30))<48&&Math.abs(o.y-(santa.y+20))<48){score+=50;time=Math.min(45,time+1);return false}return true});upd()}
+ houses.forEach(o=>{let top=H-o.h;x.fillStyle='#2b3555';x.fillRect(o.x,top,o.w,o.h);x.fillStyle='#7f1d2d';x.beginPath();x.moveTo(o.x-10,top);x.lineTo(o.x+o.w/2,top-52);x.lineTo(o.x+o.w+10,top);x.fill();
+  x.fillStyle='#eaf6ff';x.fillRect(o.x-10,top-6,o.w+20,7);if(o.ch){x.fillStyle='#6b4a3a';x.fillRect(o.x+o.w-52,top-72,34,52);x.fillStyle='rgba(255,255,255,.8)';x.font='22px serif';x.textAlign='center';x.fillText('💨',o.x+o.w-35,top-80)}
+  x.fillStyle='#ffd166';for(let i=16;i<o.w-20;i+=38)for(let j=26;j<o.h-24;j+=48)x.fillRect(o.x+i,top+j,18,22)});
+ x.font='30px serif';x.textAlign='center';stars.forEach(o=>x.fillText('⭐',o.x,o.y+Math.sin(t/10+o.x)*5));
+ if(santa){x.save();x.translate(santa.x,santa.y);x.rotate(Math.max(-.25,Math.min(.35,santa.vy/28)));x.font='54px serif';x.textAlign='left';x.fillText('🛷🎅',0,42);x.restore()}
+ x.fillStyle='rgba(255,255,255,.25)';x.fillRect(12,H-18,W-24,7);x.fillStyle='#ffd166';x.fillRect(12,H-18,(W-24)*Math.min(1,dist/1000),7);
+ requestAnimationFrame(loop)}santa={x:110,y:220,vy:0};requestAnimationFrame(loop);upd();
+</script></body></html>
